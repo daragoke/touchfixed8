@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOUCH'D — Team Leaderboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Helvetica Neue',Arial,sans-serif;background:#0d0008;color:#fff;min-height:100vh;overflow:hidden}
+.bg{position:fixed;inset:0;background:linear-gradient(135deg,#1a0010 0%,#0d0008 50%,#0a001a 100%)}
+.container{position:relative;z-index:1;padding:30px;max-width:1200px;margin:0 auto}
+.header{text-align:center;margin-bottom:30px}
+.brand{font-size:36px;font-weight:800;letter-spacing:3px;background:linear-gradient(135deg,#f3d6dc,#c97aa3);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tagline{font-size:14px;color:#8a6b78;margin-top:4px;letter-spacing:1px}
+.week{font-size:12px;color:#5c1233;margin-top:8px;background:rgba(92,18,51,.3);display:inline-block;padding:3px 14px;border-radius:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:20px;position:relative;overflow:hidden;transition:transform .3s}
+.card:nth-child(1){background:linear-gradient(135deg,rgba(212,160,32,.15),rgba(245,202,92,.1));border-color:rgba(212,160,32,.4)}
+.card:nth-child(2){background:linear-gradient(135deg,rgba(150,150,150,.15),rgba(200,200,200,.1));border-color:rgba(150,150,150,.4)}
+.card:nth-child(3){background:linear-gradient(135deg,rgba(140,90,44,.15),rgba(200,148,90,.1));border-color:rgba(140,90,44,.4)}
+.rank{position:absolute;top:12px;right:14px;font-size:24px;font-weight:800;opacity:.4}
+.medal{font-size:28px;margin-bottom:8px}
+.name{font-size:18px;font-weight:800;margin-bottom:3px}
+.role{font-size:11px;color:#8a6b78;margin-bottom:14px}
+.score{font-size:38px;font-weight:800;line-height:1}
+.score-lbl{font-size:10px;color:#8a6b78;margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+.metrics{display:flex;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.metric{flex:1;text-align:center}
+.metric-val{font-size:14px;font-weight:700}
+.metric-lbl{font-size:9px;color:#8a6b78;text-transform:uppercase;letter-spacing:.4px}
+.updated{position:fixed;bottom:16px;right:16px;font-size:11px;color:#5c1233;background:rgba(92,18,51,.2);padding:4px 12px;border-radius:20px}
+.empty{text-align:center;padding:80px;color:#5c1233;font-size:16px}
+.score-color-0{color:#b23b3b}.score-color-60{color:#d99a3f}.score-color-70{color:#2e7d6e}.score-color-80{color:#a8447a}.score-color-90{color:#f3d6dc}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="container">
+  <div class="header">
+    <div class="brand">TOUCH'D</div>
+    <div class="tagline">THE TRAIN OF EXCELLENCE</div>
+    <div class="week" id="week-label">This Week</div>
+  </div>
+  <div class="grid" id="board"></div>
+</div>
+<div class="updated" id="updated">Loading...</div>
+<script>
+const medals=['🥇','🥈','🥉'];
+function scoreColor(p){ if(p>=90)return'#f3d6dc'; if(p>=80)return'#c97aa3'; if(p>=70)return'#2e9e6a'; if(p>=60)return'#d99a3f'; return'#b23b3b'; }
+function fmtN(n){ return(n||0).toLocaleString(); }
+
+async function load(){
+  try{
+    const token=localStorage.getItem('td_tok');
+    const headers=token?{'Authorization':'Bearer '+token}:{};
+    const r=await fetch('/api/leaderboard',{headers});
+    if(!r.ok){ document.getElementById('board').innerHTML='<div class="empty">Log in as admin to view the leaderboard.</div>'; return; }
+    const d=await r.json();
+    document.getElementById('week-label').textContent='Week of '+new Date(d.week+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+    document.getElementById('updated').textContent='Updated '+new Date(d.updatedAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const board=document.getElementById('board');
+    board.innerHTML='';
+    if(!d.board.length){ board.innerHTML='<div class="empty">No scores recorded this week yet.</div>'; return; }
+    d.board.forEach((s,i)=>{
+      const col=scoreColor(s.weekAvg);
+      const card=document.createElement('div');
+      card.className='card';
+      card.innerHTML=`
+        <div class="rank">${i+1}</div>
+        <div class="medal">${medals[i]||'⭐'}</div>
+        <div class="name">${s.name}</div>
+        <div class="role">${s.roleLabel||s.role}</div>
+        <div class="score" style="color:${col}">${s.weekAvg}%</div>
+        <div class="score-lbl">Week Average</div>
+        ${s.group==='Stylist'?`<div class="metrics">
+          <div class="metric"><div class="metric-val">₦${fmtN(s.weekRevenue)}</div><div class="metric-lbl">Revenue</div></div>
+          <div class="metric"><div class="metric-val">${s.weekClients}</div><div class="metric-lbl">Clients</div></div>
+          <div class="metric"><div class="metric-val">${s.weekWigs}</div><div class="metric-lbl">Wigs</div></div>
+        </div>`:''}`;
+      board.appendChild(card);
+    });
+  }catch(e){ document.getElementById('board').innerHTML='<div class="empty">'+e.message+'</div>'; }
+}
+load();
+setInterval(load,60000); // refresh every minute
+</script>
+</body>
+</html>
